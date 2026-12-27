@@ -8,6 +8,7 @@ import (
 	"github.com/NETWAYS/check_akcp_sensorprobeXplus/internal/akcp/sensorProbePlus"
 	"github.com/NETWAYS/go-check"
 	"github.com/NETWAYS/go-check/result"
+	"github.com/gosnmp/gosnmp"
 )
 
 func TestSensorStatus(t *testing.T) {
@@ -68,5 +69,32 @@ func TestSensorStatus(t *testing.T) {
 				t.Error("\nActual: ", actual, "\nExpected: ", tc.expected)
 			}
 		})
+	}
+}
+
+func TestDeviceSummary(t *testing.T) {
+	name := gosnmp.SnmpPDU{Value: []byte("probe")}
+	location := gosnmp.SnmpPDU{Value: []byte("rack")}
+	devType := gosnmp.SnmpPDU{Value: []byte("SPX+")}
+
+	actual, err := deviceSummary(&gosnmp.SnmpPacket{Variables: []gosnmp.SnmpPDU{name, location, devType}})
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	expected := "Device probe at location rack (SPX+)"
+	if actual != expected {
+		t.Errorf("\nActual: %s\nExpected: %s", actual, expected)
+	}
+
+	for _, variables := range [][]gosnmp.SnmpPDU{nil, {name}, {name, location}} {
+		_, err := deviceSummary(&gosnmp.SnmpPacket{Error: gosnmp.NoSuchName, Variables: variables})
+		if err == nil {
+			t.Fatalf("Expected an error for %d variables", len(variables))
+		}
+
+		if !strings.Contains(err.Error(), "NoSuchName") {
+			t.Errorf("Expected the SNMP status in the error, got %v", err)
+		}
 	}
 }
