@@ -240,11 +240,10 @@ func (c *Config) Run(overall *result.Overall) (err error) {
 		check.ExitError(err)
 	}
 
-	name := query.Variables[0].Value
-	location := query.Variables[1].Value
-	devType := query.Variables[2].Value
-
-	overall.Summary = fmt.Sprintf("Device %s at location %s (%s)", name, location, devType)
+	overall.Summary, err = deviceSummary(query)
+	if err != nil {
+		check.ExitError(err)
+	}
 
 	val, ok := modes[c.mode]
 	if !ok { //nolint:nestif
@@ -293,6 +292,20 @@ func (c *Config) Run(overall *result.Overall) (err error) {
 	default:
 		return errors.New("not yet implemented")
 	}
+}
+
+// deviceSummary describes the device using the response to the query for its name, location and type
+func deviceSummary(response *gosnmp.SnmpPacket) (string, error) {
+	// Devices other than the sensorProbe+ do not know these OIDs and may answer with fewer variables
+	if len(response.Variables) < 3 {
+		return "", fmt.Errorf("could not get name, location and type of the device (SNMP status: %s), is it a sensorProbe+?", response.Error)
+	}
+
+	name := response.Variables[0].Value
+	location := response.Variables[1].Value
+	devType := response.Variables[2].Value
+
+	return fmt.Sprintf("Device %s at location %s (%s)", name, location, devType), nil
 }
 
 // nolint: gocognit
